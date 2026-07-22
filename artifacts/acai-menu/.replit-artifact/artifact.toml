@@ -1,0 +1,27 @@
+kind = "web"
+previewPath = "/"
+title = "Cardápio Digital - Açaiteria"
+version = "1.0.0"
+id = "artifacts/acai-menu"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 24883
+
+[services.development]
+run = "pnpm --filter @workspace/acai-menu run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/acai-menu", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/acai-menu/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "24883"
+BASE_PATH = "/"

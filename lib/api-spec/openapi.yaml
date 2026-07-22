@@ -3,20 +3,29 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: API for Açaí digital menu and ordering system
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: categories
+    description: Product categories
+  - name: products
+    description: Menu products
+  - name: toppings
+    description: Toppings and additionals
+  - name: orders
+    description: Customer orders
+  - name: menu
+    description: Full menu data
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,13 +33,458 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /categories:
+    get:
+      operationId: listCategories
+      tags: [categories]
+      summary: List all categories
+      responses:
+        "200":
+          description: List of categories
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Category"
+
+  /products:
+    get:
+      operationId: listProducts
+      tags: [products]
+      summary: List all products
+      parameters:
+        - in: query
+          name: categoryId
+          schema:
+            type: ["integer", "null"]
+          description: Filter by category
+        - in: query
+          name: featured
+          schema:
+            type: ["boolean", "null"]
+          description: Filter featured products only
+      responses:
+        "200":
+          description: List of products
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Product"
+
+  /products/{id}:
+    get:
+      operationId: getProduct
+      tags: [products]
+      summary: Get a single product
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Product detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "404":
+          description: Not found
+
+  /products/featured:
+    get:
+      operationId: listFeaturedProducts
+      tags: [products]
+      summary: List featured and promoted products
+      responses:
+        "200":
+          description: Featured products
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Product"
+
+  /toppings:
+    get:
+      operationId: listToppings
+      tags: [toppings]
+      summary: List all available toppings and additionals
+      parameters:
+        - in: query
+          name: type
+          schema:
+            type: ["string", "null"]
+            enum: ["fruit", "granola", "cream", "syrup", "extra", null]
+          description: Filter by topping type
+      responses:
+        "200":
+          description: List of toppings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Topping"
+
+  /menu:
+    get:
+      operationId: getFullMenu
+      tags: [menu]
+      summary: Full menu organized by category with products
+      responses:
+        "200":
+          description: Full menu
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FullMenu"
+
+  /menu/summary:
+    get:
+      operationId: getMenuSummary
+      tags: [menu]
+      summary: Summary stats — total products, categories, combos available
+      responses:
+        "200":
+          description: Menu summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MenuSummary"
+
+  /orders:
+    get:
+      operationId: listOrders
+      tags: [orders]
+      summary: List all orders
+      responses:
+        "200":
+          description: List of orders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Order"
+    post:
+      operationId: createOrder
+      tags: [orders]
+      summary: Create a new order
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderInput"
+      responses:
+        "201":
+          description: Order created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+
+  /orders/{id}:
+    get:
+      operationId: getOrder
+      tags: [orders]
+      summary: Get order detail
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Order detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "404":
+          description: Not found
+
+    patch:
+      operationId: updateOrderStatus
+      tags: [orders]
+      summary: Update order status
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderStatusUpdate"
+      responses:
+        "200":
+          description: Updated order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+
 components:
   schemas:
     HealthStatus:
       type: object
+      required: [status]
       properties:
         status:
           type: string
-      required:
-        - status
 
+    Category:
+      type: object
+      required: [id, name, slug, icon, displayOrder]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        slug:
+          type: string
+        icon:
+          type: string
+        displayOrder:
+          type: integer
+        description:
+          type: ["string", "null"]
+
+    Product:
+      type: object
+      required: [id, name, categoryId, basePrice, sizes, description, featured, imageUrl]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        categoryId:
+          type: integer
+        categoryName:
+          type: ["string", "null"]
+        basePrice:
+          type: number
+        sizes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductSize"
+        description:
+          type: string
+        featured:
+          type: boolean
+        badge:
+          type: ["string", "null"]
+          description: "Promotional badge label e.g. MAIS PEDIDO, NOVO, PROMOÇÃO"
+        imageUrl:
+          type: ["string", "null"]
+        toppingGroups:
+          type: array
+          items:
+            $ref: "#/components/schemas/ToppingGroup"
+          description: Topping groups allowed for this product
+        maxFreeToppings:
+          type: integer
+          description: Number of toppings included in base price
+
+    ProductSize:
+      type: object
+      required: [label, ml, price]
+      properties:
+        label:
+          type: string
+        ml:
+          type: integer
+        price:
+          type: number
+
+    Topping:
+      type: object
+      required: [id, name, type, price, imageUrl]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        type:
+          type: string
+          enum: [fruit, granola, cream, syrup, extra]
+        price:
+          type: number
+        imageUrl:
+          type: ["string", "null"]
+        available:
+          type: boolean
+
+    ToppingGroup:
+      type: object
+      required: [type, label, maxFree]
+      properties:
+        type:
+          type: string
+        label:
+          type: string
+        maxFree:
+          type: integer
+
+    FullMenu:
+      type: object
+      required: [categories]
+      properties:
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/MenuCategory"
+        toppings:
+          type: array
+          items:
+            $ref: "#/components/schemas/Topping"
+
+    MenuCategory:
+      type: object
+      required: [category, products]
+      properties:
+        category:
+          $ref: "#/components/schemas/Category"
+        products:
+          type: array
+          items:
+            $ref: "#/components/schemas/Product"
+
+    MenuSummary:
+      type: object
+      required: [totalProducts, totalCategories, featuredCount, toppingCount]
+      properties:
+        totalProducts:
+          type: integer
+        totalCategories:
+          type: integer
+        featuredCount:
+          type: integer
+        toppingCount:
+          type: integer
+        mostPopularCategory:
+          type: ["string", "null"]
+
+    Order:
+      type: object
+      required: [id, customerName, customerPhone, items, total, status, createdAt]
+      properties:
+        id:
+          type: integer
+        customerName:
+          type: string
+        customerPhone:
+          type: string
+        customerAddress:
+          type: ["string", "null"]
+        deliveryType:
+          type: string
+          enum: [delivery, pickup]
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderItem"
+        subtotal:
+          type: number
+        deliveryFee:
+          type: number
+        total:
+          type: number
+        notes:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [pending, confirmed, preparing, ready, delivered, cancelled]
+        createdAt:
+          type: string
+
+    OrderItem:
+      type: object
+      required: [productId, productName, sizeLabel, quantity, unitPrice, total]
+      properties:
+        productId:
+          type: integer
+        productName:
+          type: string
+        sizeLabel:
+          type: string
+        quantity:
+          type: integer
+        unitPrice:
+          type: number
+        total:
+          type: number
+        toppings:
+          type: array
+          items:
+            $ref: "#/components/schemas/SelectedTopping"
+        notes:
+          type: ["string", "null"]
+
+    SelectedTopping:
+      type: object
+      required: [toppingId, name, price]
+      properties:
+        toppingId:
+          type: integer
+        name:
+          type: string
+        price:
+          type: number
+
+    OrderInput:
+      type: object
+      required: [customerName, customerPhone, items, deliveryType]
+      properties:
+        customerName:
+          type: string
+        customerPhone:
+          type: string
+        customerAddress:
+          type: ["string", "null"]
+        deliveryType:
+          type: string
+          enum: [delivery, pickup]
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderItemInput"
+        notes:
+          type: ["string", "null"]
+
+    OrderItemInput:
+      type: object
+      required: [productId, sizeLabel, quantity, toppingIds]
+      properties:
+        productId:
+          type: integer
+        sizeLabel:
+          type: string
+        quantity:
+          type: integer
+        toppingIds:
+          type: array
+          items:
+            type: integer
+        notes:
+          type: ["string", "null"]
+
+    OrderStatusUpdate:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [pending, confirmed, preparing, ready, delivered, cancelled]
