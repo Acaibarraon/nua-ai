@@ -1,0 +1,11 @@
+[build]
+  command = "pnpm install && pnpm --filter @workspace/acai-menu build"
+  publish = "artifacts/acai-menu/dist/public"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
