@@ -1,0 +1,26 @@
+name: Supabase Keep-Alive
+
+on:
+  schedule:
+    # Executa a cada 3 dias às 12:00 UTC (09:00 BRT)
+    - cron: '0 12 */3 * *'
+  workflow_dispatch:
+
+jobs:
+  ping-supabase:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase REST API
+        run: |
+          status_code=$(curl -s -o /tmp/response.json -w "%{http_code}" \
+            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
+            "${{ secrets.SUPABASE_URL }}/rest/v1/menu_config?select=id&limit=1")
+
+          echo "HTTP Status: $status_code"
+          cat /tmp/response.json
+          echo ""
+
+          if [ "$status_code" -ne 200 ]; then
+            echo "Erro ao consultar Supabase (status $status_code)"
+            exit 1
+          fi

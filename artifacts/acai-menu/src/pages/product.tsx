@@ -1,7 +1,8 @@
-import { useState, useMemo } from "react"
+import { useState, useMemo, useEffect } from "react"
 import { useLocation, useParams } from "wouter"
 import { AppLayout } from "@/components/layout/app-layout"
-import { useGetProduct, useListToppings, Topping } from "@workspace/api-client-react"
+import { LocalTopping } from "@/data/nu-copo-menu"
+import { useMenuStore } from "@/hooks/use-menu-store"
 import { useCart } from "@/hooks/use-cart"
 import { Button } from "@/components/ui/button"
 import { ArrowLeft, Check, Minus, Plus, ShoppingBag } from "lucide-react"
@@ -12,20 +13,24 @@ export default function ProductPage() {
   const { id } = useParams()
   const [, setLocation] = useLocation()
   const { addToCart } = useCart()
-  
-  const { data: product, isLoading: isProdLoading } = useGetProduct(Number(id), { 
-    query: { enabled: !!id, queryKey: ['product', id] } 
-  })
-  
-  const { data: toppings, isLoading: isToppingsLoading } = useListToppings()
+
+  const { visibleProducts, toppings } = useMenuStore()
+
+  const product = visibleProducts.find((p) => p.id === Number(id)) ?? visibleProducts[0]
 
   // Selection state
   const [selectedSizeIdx, setSelectedSizeIdx] = useState(0)
+  const [selectedFlavor, setSelectedFlavor] = useState(product?.flavors?.[0] ?? "")
   const [quantity, setQuantity] = useState(1)
   const [selectedToppings, setSelectedToppings] = useState<Record<number, boolean>>({})
   const [notes, setNotes] = useState("")
 
-  const toggleTopping = (toppingId: number, groupType: string, maxFree: number) => {
+  useEffect(() => {
+    setSelectedSizeIdx(0)
+    setSelectedFlavor(product?.flavors?.[0] ?? "")
+  }, [product?.id])
+
+  const toggleTopping = (toppingId: number) => {
     setSelectedToppings(prev => {
       const next = { ...prev }
       if (next[toppingId]) {
@@ -37,49 +42,31 @@ export default function ProductPage() {
     })
   }
 
-  const selectedSize = product?.sizes[selectedSizeIdx]
-  
+  const selectedSize = product?.sizes?.[selectedSizeIdx]
+  const maxFree = selectedSize?.maxFreeToppings ?? product?.maxFreeToppings ?? 0
+  const selectedCount = Object.keys(selectedToppings).length
+  const remainingFree = Math.max(0, maxFree - selectedCount)
+  const extraCount = Math.max(0, selectedCount - maxFree)
+
   // Calculate price
   const totalPrice = useMemo(() => {
-    if (!product || !selectedSize || !toppings) return 0
-    
-    let base = selectedSize.price * quantity
-    
-    // Group selected toppings to calculate free vs paid
-    if (product.toppingGroups) {
-      // In a more complex app, we'd handle maxFree logic per group or globally here
-      // For simplicity in this demo, let's assume all selected extra toppings cost their price
-      // unless maxFreeToppings is set globally.
-      
-      let selectedIds = Object.keys(selectedToppings).map(Number)
-      
-      let toppingsCost = 0;
-      let freeCount = 0;
-      const maxFree = product.maxFreeToppings || 0;
-      
-      // Sort selected toppings by price descending so highest price becomes free first (customer benefit)
-      const selectedToppingDetails = selectedIds
-        .map(id => toppings.find(t => t.id === id))
-        .filter((t): t is Topping => t !== undefined)
-        .sort((a, b) => b.price - a.price);
+    if (!product || !selectedSize) return 0
+    const base = selectedSize.price * quantity
+    const selectedToppingDetails = toppings.filter(t => selectedToppings[t.id])
+    selectedToppingDetails.sort((a, b) => a.price - b.price)
 
-      selectedToppingDetails.forEach(t => {
-        if (freeCount < maxFree) {
-          freeCount++;
-        } else {
-          toppingsCost += t.price;
-        }
-      });
-      
-      return base + (toppingsCost * quantity);
+    let toppingsCost = 0
+    for (let i = 0; i < selectedToppingDetails.length; i++) {
+      if (i >= maxFree) {
+        toppingsCost += Number(selectedToppingDetails[i].price) || 0
+      }
     }
-    
-    return base;
-  }, [product, selectedSize, quantity, selectedToppings, toppings])
+    return base + toppingsCost * quantity
+  }, [product, selectedSize, quantity, selectedToppings, toppings, maxFree])
 
   const handleAddToCart = () => {
-    if (!product || !selectedSize || !toppings) return
-    
+    if (!product || !selectedSize) return
+
     const selectedIds = Object.keys(selectedToppings).map(Number)
     const toppingsList = selectedIds
       .map(tid => {
@@ -90,8 +77,8 @@ export default function ProductPage() {
 
     addToCart({
       productId: product.id,
-      productName: product.name,
-      sizeLabel: selectedSize.label,
+      productName: selectedFlavor ? `${product.name} — ${selectedFlavor}` : product.name,
+      sizeLabel: selectedSize.name,
       quantity,
       unitPrice: selectedSize.price,
       total: totalPrice,
@@ -99,45 +86,36 @@ export default function ProductPage() {
       imageUrl: product.imageUrl,
       notes: notes.trim() ? notes : undefined
     })
-    
+
     setLocation("/carrinho")
   }
 
-  if (isProdLoading || isToppingsLoading) {
+  if (!product) {
     return (
       <AppLayout>
-        <div className="container mx-auto px-4 py-8">
-          <div className="h-96 bg-white/5 animate-pulse rounded-2xl mb-8"></div>
+        <div className="container mx-auto px-4 py-20 text-center">
+          <h2 className="font-heading font-bold text-2xl text-white mb-4">Produto não encontrado</h2>
+          <Link href="/cardapio">
+            <Button>Voltar ao Cardápio</Button>
+          </Link>
         </div>
       </AppLayout>
     )
   }
 
-  if (!product) return null
+  const toppingsByCategory = toppings.reduce((acc, t) => {
+    if (!acc[t.category]) acc[t.category] = []
+    acc[t.category].push(t)
+    return acc
+  }, {} as Record<string, LocalTopping[]>)
 
-  // Group toppings
-  const toppingsByType = toppings?.reduce((acc, t) => {
-    if (!acc[t.type]) acc[t.type] = [];
-    acc[t.type].push(t);
-    return acc;
-  }, {} as Record<string, Topping[]>) || {};
-
-  // Image resolution logic matching ProductCard
-  let imageSrc = product.imageUrl;
-  if (!imageSrc) {
-    const n = product.name.toLowerCase();
-    if (n.includes('chocolate') || n.includes('nutella')) imageSrc = '/attached_assets/generated_images/product-bowl-chocolate.jpg';
-    else if (n.includes('tropical') || n.includes('verão')) imageSrc = '/attached_assets/generated_images/product-bowl-tropical.jpg';
-    else if (n.includes('combo')) imageSrc = '/attached_assets/generated_images/product-combo-1.jpg';
-    else if (n.includes('smoothie') || n.includes('copo')) imageSrc = '/attached_assets/generated_images/product-smoothie.jpg';
-    else imageSrc = '/attached_assets/generated_images/product-bowl-classic.jpg';
-  }
+  const imageSrc = product.imageUrl || '/images/acai_tradicional_v2_1785247703489.jpg'
 
   return (
     <AppLayout>
       <div className="container mx-auto px-4 py-8 md:py-12">
-        <Link href="/cardapio" className="inline-flex items-center text-white/60 hover:text-white mb-8 transition-colors">
-          <ArrowLeft className="h-4 w-4 mr-2" /> Voltar ao cardápio
+        <Link href="/" className="inline-flex items-center text-white/60 hover:text-white mb-8 transition-colors">
+          <ArrowLeft className="h-4 w-4 mr-2" /> Voltar
         </Link>
         
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
@@ -167,6 +145,48 @@ export default function ProductPage() {
           <div className="lg:col-span-7">
             <div className="glass-card rounded-3xl p-6 md:p-8 space-y-10">
               
+              {/* Seletor rápido: Tradicional ou Trufado */}
+              <div className="space-y-4">
+                <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                  <h3 className="font-heading font-bold text-xl text-white">Tipo do Copo</h3>
+                  <span className="text-xs font-bold text-accent uppercase tracking-wider bg-accent/10 px-2 py-1 rounded">
+                    Troque aqui
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  {visibleProducts.map((p) => {
+                    const isCurrent = p.id === product.id
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => setLocation(`/produto/${p.id}`)}
+                        className={`relative flex items-center gap-3 p-3 rounded-2xl border-2 transition-all text-left cursor-pointer ${
+                          isCurrent
+                            ? "border-primary bg-primary/15 shadow-[0_0_15px_rgba(199,21,133,0.3)]"
+                            : "border-white/10 hover:border-white/30 bg-white/5 opacity-80 hover:opacity-100"
+                        }`}
+                      >
+                        <img
+                          src={p.imageUrl}
+                          alt={p.name}
+                          className="w-11 h-11 rounded-xl object-cover shrink-0"
+                        />
+                        <div className="flex flex-col min-w-0">
+                          <span className="font-heading font-bold text-sm text-white truncate">
+                            {p.name}
+                          </span>
+                          <span className="text-[11px] text-accent font-semibold">
+                            A partir de R$ {p.basePrice.toFixed(2).replace('.', ',')}
+                          </span>
+                        </div>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
               {/* Step 1: Size */}
               <div className="space-y-4">
                 <div className="flex items-center justify-between border-b border-white/10 pb-2">
@@ -174,12 +194,12 @@ export default function ProductPage() {
                   <span className="text-xs font-bold text-primary uppercase tracking-wider bg-primary/10 px-2 py-1 rounded">Obrigatório</span>
                 </div>
                 
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {product.sizes.map((size, idx) => (
                     <button
                       key={idx}
                       onClick={() => setSelectedSizeIdx(idx)}
-                      className={`relative flex flex-col items-center p-4 rounded-2xl border-2 transition-all ${
+                      className={`relative flex flex-col items-start p-4 rounded-2xl border-2 transition-all text-left ${
                         selectedSizeIdx === idx 
                           ? "border-primary bg-primary/10 shadow-[0_0_15px_rgba(199,21,133,0.3)]" 
                           : "border-white/10 hover:border-white/30 bg-white/5"
@@ -190,38 +210,91 @@ export default function ProductPage() {
                           <Check className="h-4 w-4" />
                         </div>
                       )}
-                      <span className="font-heading font-black text-2xl text-white mb-1">{size.label}</span>
-                      <span className="text-xs text-white/50 mb-2">{size.ml}ml</span>
-                      <span className="text-accent font-bold mt-auto">R$ {size.price.toFixed(2).replace('.', ',')}</span>
+                      <span className="font-heading font-black text-lg text-white mb-0.5">{size.name}</span>
+                      {size.subtitle && (
+                        <span className="text-xs text-white/60 mb-2">{size.subtitle}</span>
+                      )}
+                      <span className="text-accent font-bold text-lg mt-auto">R$ {size.price.toFixed(2).replace('.', ',')}</span>
                     </button>
                   ))}
                 </div>
               </div>
 
-              {/* Step 2: Toppings */}
+              {/* Step 1.5: Sabor (apenas para Açaí Trufado) */}
+              {product.flavors && product.flavors.length > 0 && (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                    <h3 className="font-heading font-bold text-xl text-white">2. Escolha o Sabor</h3>
+                    <span className="text-xs font-bold text-primary uppercase tracking-wider bg-primary/10 px-2 py-1 rounded">Obrigatório</span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {product.flavors.map((flavor) => {
+                      const isSelected = selectedFlavor === flavor
+                      return (
+                        <button
+                          key={flavor}
+                          onClick={() => setSelectedFlavor(flavor)}
+                          className={`relative flex items-center justify-between p-4 rounded-2xl border-2 transition-all text-left min-h-[56px] ${
+                            isSelected
+                              ? "border-primary bg-primary/10 shadow-[0_0_15px_rgba(199,21,133,0.3)]"
+                              : "border-white/10 hover:border-white/30 bg-white/5"
+                          }`}
+                        >
+                          <span className="font-heading font-bold text-sm text-white pr-4">{flavor}</span>
+                          {isSelected && (
+                            <div className="h-5 w-5 rounded-full bg-primary flex items-center justify-center text-white shrink-0">
+                              <Check className="h-3 w-3" />
+                            </div>
+                          )}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Step 2 / 3: Toppings */}
               {product.toppingGroups && product.toppingGroups.length > 0 && (
                 <div className="space-y-8">
-                  <div className="border-b border-white/10 pb-2">
-                    <h3 className="font-heading font-bold text-xl text-white">2. Adicionais</h3>
-                    {product.maxFreeToppings && product.maxFreeToppings > 0 && (
-                      <p className="text-sm text-accent mt-1">Os {product.maxFreeToppings} primeiros adicionais são grátis!</p>
+                  <div className="border-b border-white/10 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <h3 className="font-heading font-bold text-xl text-white">
+                        {product.flavors && product.flavors.length > 0 ? "3. Acompanhamentos Extras" : "2. Acompanhamentos"}
+                      </h3>
+                      {maxFree > 0 ? (
+                        <p className="text-sm text-accent mt-1">
+                          {remainingFree > 0
+                            ? `Você ainda pode escolher ${remainingFree} acompanhamento(s) grátis (de ${maxFree}).`
+                            : `Limite de ${maxFree} grátis atingido! Extras: R$ 2,00 cada.`}
+                        </p>
+                      ) : (
+                        <p className="text-sm text-white/60 mt-1">
+                          Deseja adicionar extras? Taxa de acréscimo: R$ 2,00 cada.
+                        </p>
+                      )}
+                    </div>
+                    {extraCount > 0 && (
+                      <span className="text-xs font-bold bg-accent/20 text-accent px-3 py-1.5 rounded-full self-start">
+                        +{extraCount} extra(s) (+R$ {(extraCount * 2).toFixed(2).replace('.', ',')})
+                      </span>
                     )}
                   </div>
                   
-                  {product.toppingGroups.map((group) => (
-                    <div key={group.type} className="space-y-4">
+                  {Object.entries(toppingsByCategory).map(([categoryName, categoryToppings]) => (
+                    <div key={categoryName} className="space-y-4">
                       <div className="flex justify-between items-end">
-                        <h4 className="font-bold text-white/90">{group.label}</h4>
+                        <h4 className="font-bold text-white/90">{categoryName}</h4>
                       </div>
                       
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {toppingsByType[group.type]?.filter(t => t.available).map(topping => {
+                        {categoryToppings.filter(t => t.isAvailable).map(topping => {
                           const isSelected = !!selectedToppings[topping.id];
                           return (
                             <div 
                               key={topping.id}
-                              onClick={() => toggleTopping(topping.id, group.type, group.maxFree)}
-                              className={`flex items-center p-3 rounded-xl border cursor-pointer transition-colors ${
+                              onClick={() => toggleTopping(topping.id)}
+                              className={`flex items-center p-3.5 min-h-[50px] rounded-xl border cursor-pointer transition-colors active:scale-[0.99] ${
                                 isSelected ? "border-primary bg-primary/10" : "border-white/10 bg-white/5 hover:bg-white/10"
                               }`}
                             >
@@ -234,9 +307,11 @@ export default function ProductPage() {
                                 <span className={isSelected ? "text-white font-medium" : "text-white/80"}>
                                   {topping.name}
                                 </span>
-                                {topping.price > 0 && (
-                                  <span className="text-accent font-medium">+R$ {topping.price.toFixed(2).replace('.', ',')}</span>
-                                )}
+                                <span className="text-accent font-medium text-xs">
+                                  {maxFree > 0 && remainingFree > 0 && !isSelected
+                                    ? "Grátis"
+                                    : `+R$ ${topping.price.toFixed(2).replace('.', ',')}`}
+                                </span>
                               </div>
                             </div>
                           )
@@ -267,7 +342,7 @@ export default function ProductPage() {
       </div>
       
       {/* Sticky Bottom Bar for Mobile/Desktop Checkout */}
-      <div className="sticky bottom-0 z-40 bg-[#0f051c]/90 backdrop-blur-xl border-t border-card-border p-4 shadow-[0_-10px_40px_rgba(0,0,0,0.5)]">
+      <div className="sticky bottom-0 z-40 bg-[#0f051c]/95 backdrop-blur-xl border-t border-card-border p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-10px_40px_rgba(0,0,0,0.5)]">
         <div className="container mx-auto px-0 md:px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
           
           <div className="flex items-center gap-6 w-full sm:w-auto justify-between sm:justify-start">

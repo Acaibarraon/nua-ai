@@ -327,6 +327,100 @@ export async function customFetch<T = unknown>(
   options: CustomFetchOptions = {},
 ): Promise<T> {
   input = applyBaseUrl(input);
+  const urlString = resolveUrl(input);
+
+  const genericToppingGroups = [
+    { label: "Frutas Frescas", type: "fruit", maxFree: 1 },
+    { label: "Cremes e Caldas", type: "cream", maxFree: 1 },
+    { label: "Caldas Especiais", type: "syrup", maxFree: 0 },
+    { label: "Crocantes", type: "crunch", maxFree: 0 },
+    { label: "Grãos e Cereais", type: "granola", maxFree: 0 },
+    { label: "Extras", type: "extra", maxFree: 0 }
+  ];
+
+  if (urlString.includes('/api/products/featured')) {
+    return [
+      { id: 1, name: "Açaí com Cupuaçu", categoryId: 1, categoryName: "Tigelas Premium", basePrice: 20.90, sizes: [{label: "Pequeno (300ml)", ml: 300, price: 20.90}, {label: "Médio (500ml)", ml: 500, price: 26.90}, {label: "Grande (700ml)", ml: 700, price: 32.90}], description: "A mistura perfeita meio a meio de açaí cremoso e creme de cupuaçu.", featured: true, badge: "MAIS PEDIDO", imageUrl: "/images/product_acai_cupuacu_1784746981381.jpg", maxFreeToppings: 3, toppingGroups: genericToppingGroups },
+      { id: 2, name: "Açaí com Creme de Pistache", categoryId: 1, categoryName: "Tigelas Premium", basePrice: 28.90, sizes: [{label: "Pequeno (300ml)", ml: 300, price: 28.90}, {label: "Médio (500ml)", ml: 500, price: 34.90}, {label: "Grande (700ml)", ml: 700, price: 42.90}], description: "A nova moda premium: açaí coberto com um generoso creme de pistache e pedaços crocantes.", featured: true, badge: "PREMIUM", imageUrl: "/images/product_acai_pistache_1784746993961.jpg", maxFreeToppings: 3, toppingGroups: genericToppingGroups },
+      { id: 8, name: "Açaí com Nutella", categoryId: 2, categoryName: "Copos", basePrice: 16.00, sizes: [{label: "300ml", ml: 300, price: 16.00}, {label: "500ml", ml: 500, price: 20.00}, {label: "700ml", ml: 700, price: 25.00}], description: "Açaí em camadas com deliciosa Nutella.", featured: true, badge: "CHOCOLATE", imageUrl: "/images/product-bowl-chocolate.jpg", maxFreeToppings: 3, toppingGroups: genericToppingGroups },
+      { id: 9, name: "Açaí com Leite em Pó", categoryId: 2, categoryName: "Copos", basePrice: 15.00, sizes: [{label: "300ml", ml: 300, price: 15.00}, {label: "500ml", ml: 500, price: 19.00}, {label: "700ml", ml: 700, price: 23.00}], description: "Açaí intercalado com muito leite em pó.", featured: true, badge: "MAIS PEDIDO", imageUrl: "/images/product-smoothie.jpg", maxFreeToppings: 3, toppingGroups: genericToppingGroups },
+      { id: 3, name: "Barca de Açaí", categoryId: 4, categoryName: "Especiais", basePrice: 45.90, sizes: [{label: "1 Litro", ml: 1000, price: 45.90}], description: "Uma barca lotada de açaí, ideal para dividir, recheada de frutas e leite condensado.", featured: true, badge: "PARA DIVIDIR", imageUrl: "/images/product_barca_1784747006451.jpg", maxFreeToppings: 5, toppingGroups: genericToppingGroups },
+      { id: 4, name: "Petisqueira de Açaí", categoryId: 4, categoryName: "Especiais", basePrice: 59.90, sizes: [{label: "Petisqueira", ml: 1500, price: 59.90}], description: "Perfeita para montar! Açaí no centro e adicionais separados nos compartimentos.", featured: true, badge: "FAMÍLIA", imageUrl: "/images/product_petisqueira_1784747019792.jpg", maxFreeToppings: 5, toppingGroups: genericToppingGroups }
+    ] as any;
+  }
+
+  const toppings = [
+    { id: 1, name: "Morango", type: "fruit", price: 3.50, imageUrl: "/images/topping-strawberry.jpg", available: true },
+    { id: 2, name: "Banana", type: "fruit", price: 2.00, imageUrl: "/images/topping-banana.jpg", available: true },
+    { id: 3, name: "Kiwi", type: "fruit", price: 4.00, imageUrl: "/images/topping_kiwi_1784747055997.jpg", available: true },
+    { id: 4, name: "Leite Condensado", type: "syrup", price: 3.00, imageUrl: "/images/topping-condensed-milk.jpg", available: true },
+    { id: 5, name: "Leite Ninho", type: "cream", price: 4.00, imageUrl: "/images/topping-leite-ninho.jpg", available: true },
+    { id: 6, name: "Nutella", type: "cream", price: 6.00, imageUrl: "/images/topping_nutella_1784747030980.jpg", available: true },
+    { id: 7, name: "Kit Kat", type: "crunch", price: 5.00, imageUrl: "/images/topping_kitkat_1784747043567.jpg", available: true },
+    { id: 8, name: "Granola", type: "granola", price: 2.50, imageUrl: "/images/topping-granola.jpg", available: true },
+    { id: 9, name: "Paçoca", type: "extra", price: 2.00, imageUrl: "/images/topping-pacoca.jpg", available: true }
+  ];
+
+
+
+  const productsList = [
+    { id: 1, name: "Açaí com Cupuaçu", categoryId: 1, basePrice: 20.90, sizes: [{label: "Pequeno (300ml)", ml: 300, price: 20.90}, {label: "Médio (500ml)", ml: 500, price: 26.90}, {label: "Grande (700ml)", ml: 700, price: 32.90}], description: "A mistura perfeita meio a meio de açaí cremoso e creme de cupuaçu.", featured: true, imageUrl: "/images/product_acai_cupuacu_1784746981381.jpg", maxFreeToppings: 3, toppingGroups: genericToppingGroups },
+    { id: 2, name: "Açaí com Creme de Pistache", categoryId: 1, basePrice: 28.90, sizes: [{label: "Pequeno (300ml)", ml: 300, price: 28.90}, {label: "Médio (500ml)", ml: 500, price: 34.90}, {label: "Grande (700ml)", ml: 700, price: 42.90}], description: "Açaí coberto com um generoso creme de pistache.", featured: true, imageUrl: "/images/product_acai_pistache_1784746993961.jpg", maxFreeToppings: 3, toppingGroups: genericToppingGroups },
+    { id: 3, name: "Tigela Clássica", categoryId: 1, basePrice: 15.90, sizes: [{label: "Pequeno (300ml)", ml: 300, price: 15.90}, {label: "Médio (500ml)", ml: 500, price: 20.90}, {label: "Grande (700ml)", ml: 700, price: 25.90}], description: "Açaí puro e cremoso na tigela.", featured: false, imageUrl: "/images/product-bowl-classic.jpg", maxFreeToppings: 3, toppingGroups: genericToppingGroups },
+    
+    { id: 10, name: "Copo de Açaí Tradicional", categoryId: 2, basePrice: 14.00, sizes: [{label: "300ml", ml: 300, price: 14.00}, {label: "500ml", ml: 500, price: 18.00}, {label: "700ml", ml: 700, price: 22.00}], description: "O sabor que conquista! Açaí puro e simples.", featured: false, imageUrl: "/images/acai_tradicional_1785246466092.jpg", maxFreeToppings: 3, toppingGroups: genericToppingGroups },
+    { id: 11, name: "Açaí com Morango", categoryId: 2, basePrice: 15.00, sizes: [{label: "300ml", ml: 300, price: 15.00}, {label: "500ml", ml: 500, price: 19.00}, {label: "700ml", ml: 700, price: 23.00}], description: "Açaí com pedaços frescos de morango.", featured: false, imageUrl: "/images/acai_morango_1785246497597.jpg", maxFreeToppings: 3, toppingGroups: genericToppingGroups },
+    { id: 12, name: "Açaí com Banana e Granola", categoryId: 2, basePrice: 15.00, sizes: [{label: "300ml", ml: 300, price: 15.00}, {label: "500ml", ml: 500, price: 19.00}, {label: "700ml", ml: 700, price: 23.00}], description: "O clássico brasileiro, açaí, banana e granola crocante.", featured: false, imageUrl: "/images/acai_banana_granola_1785246506979.jpg", maxFreeToppings: 3, toppingGroups: genericToppingGroups },
+    { id: 13, name: "Açaí Misto", categoryId: 2, basePrice: 18.00, sizes: [{label: "300ml", ml: 300, price: 18.00}, {label: "500ml", ml: 500, price: 22.00}, {label: "700ml", ml: 700, price: 27.00}], description: "Escolha seus complementos e monte do seu jeito!", featured: false, imageUrl: "/images/product_petisqueira_1784747019792.jpg", maxFreeToppings: 5, toppingGroups: genericToppingGroups },
+    { id: 8, name: "Açaí com Nutella", categoryId: 2, basePrice: 16.00, sizes: [{label: "300ml", ml: 300, price: 16.00}, {label: "500ml", ml: 500, price: 20.00}, {label: "700ml", ml: 700, price: 25.00}], description: "Açaí em camadas com deliciosa Nutella.", featured: true, imageUrl: "/images/product-bowl-chocolate.jpg", maxFreeToppings: 3, toppingGroups: genericToppingGroups },
+    { id: 9, name: "Açaí com Leite em Pó", categoryId: 2, basePrice: 15.00, sizes: [{label: "300ml", ml: 300, price: 15.00}, {label: "500ml", ml: 500, price: 19.00}, {label: "700ml", ml: 700, price: 23.00}], description: "Açaí intercalado com muito leite em pó.", featured: true, imageUrl: "/images/acai_leite_po_1785246516309.jpg", maxFreeToppings: 3, toppingGroups: genericToppingGroups },
+    
+    { id: 6, name: "Barca de Açaí", categoryId: 4, basePrice: 45.90, sizes: [{label: "1 Litro", ml: 1000, price: 45.90}, {label: "1.5 Litros", ml: 1500, price: 59.90}], description: "Uma barca lotada de açaí, ideal para dividir.", featured: true, imageUrl: "/images/product_barca_1784747006451.jpg", maxFreeToppings: 5, toppingGroups: genericToppingGroups },
+    { id: 7, name: "Petisqueira de Açaí", categoryId: 4, basePrice: 59.90, sizes: [{label: "Petisqueira P", ml: 1000, price: 59.90}, {label: "Petisqueira G", ml: 1500, price: 79.90}], description: "Açaí no centro e adicionais nos compartimentos.", featured: true, imageUrl: "/images/product_petisqueira_1784747019792.jpg", maxFreeToppings: 5, toppingGroups: genericToppingGroups }
+  ];
+
+  if (urlString.includes('/api/menu')) {
+    return {
+      categories: [
+        {
+          category: { id: 1, name: "Tigelas Premium", slug: "tigelas-premium", icon: "IceCream", displayOrder: 1 },
+          products: productsList.filter(p => p.categoryId === 1)
+        },
+        {
+          category: { id: 2, name: "Copos", slug: "copos", icon: "CupSoda", displayOrder: 2 },
+          products: productsList.filter(p => p.categoryId === 2)
+        },
+        {
+          category: { id: 4, name: "Especiais (Para Dividir)", slug: "especiais", icon: "Gift", displayOrder: 3 },
+          products: productsList.filter(p => p.categoryId === 4)
+        }
+      ],
+      toppings
+    } as any;
+  }
+  
+  if (urlString.includes('/api/categories')) {
+    return [
+      { id: 1, name: "Tigelas Premium", slug: "tigelas-premium", icon: "IceCream", displayOrder: 1 },
+      { id: 2, name: "Copos", slug: "copos", icon: "CupSoda", displayOrder: 2 },
+      { id: 4, name: "Especiais (Para Dividir)", slug: "especiais", icon: "Gift", displayOrder: 3 }
+    ] as any;
+  }
+  
+  if (urlString.includes('/api/products') && !urlString.includes('featured')) {
+     const match = urlString.match(/\/api\/products\/(\d+)/);
+     if (match) {
+        const id = Number(match[1]);
+        const p = productsList.find(p => p.id === id);
+        if (p) return p as any;
+     }
+     return productsList as any;
+  }
+  
+  if (urlString.includes('/api/toppings')) {
+    return toppings as any;
+  }
+
   const { responseType = "auto", headers: headersInit, ...init } = options;
 
   const method = resolveMethod(input, init.method);
